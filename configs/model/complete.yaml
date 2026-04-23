@@ -1,0 +1,187 @@
+# =============================================================================
+# model/complete.yaml — Cấu hình Complete Model (Dual-Input CNN)
+# Sign Language Recognition with CNNs (ASL)
+#
+# Kiến trúc: Grayscale CNN (baseline) + MediaPipe Landmarks CNN → Concatenate → FC head
+# Section 3.3 trong paper
+# =============================================================================
+
+complete_model:
+  name: "complete_model"
+  description: >
+    Dual-input CNN: grayscale image channel (baseline_cnn) +
+    MediaPipe hand landmark channel (shallow CNN).
+    Outputs concatenated → classification head.
+
+  # ---------------------------------------------------------------------------
+  # Channel 1 — Grayscale Image Branch
+  # Giống baseline_cnn: 5 Conv blocks → flatten
+  # ---------------------------------------------------------------------------
+  grayscale_branch:
+    input_channels: 1
+    input_size: [50, 50]
+
+    conv_blocks:
+      - out_channels: 64
+        kernel_size: 3
+        padding: 1
+        activation: "relu"
+        dropout: true
+        batch_norm: true
+        pool: false            # Block 1: không MaxPool
+
+      - out_channels: 128
+        kernel_size: 3
+        padding: 1
+        activation: "relu"
+        dropout: true
+        batch_norm: true
+        pool: true
+        pool_size: 2
+
+      - out_channels: 512
+        kernel_size: 3
+        padding: 1
+        activation: "relu"
+        dropout: true
+        batch_norm: true
+        pool: true
+        pool_size: 2
+
+      - out_channels: 64
+        kernel_size: 3
+        padding: 1
+        activation: "relu"
+        dropout: true
+        batch_norm: true
+        pool: true
+        pool_size: 2
+
+      - out_channels: 32
+        kernel_size: 3
+        padding: 1
+        activation: "relu"
+        dropout: true
+        batch_norm: true
+        pool: true
+        pool_size: 2
+
+  # ---------------------------------------------------------------------------
+  # Channel 2 — Hand Landmark Branch
+  # Input: 21 landmarks × 3 coords (x, y, z) = 63 values
+  # Reshape thành tensor 2D để đưa qua shallow CNN
+  # Shallow CNN: 2 Conv layers (50 → 25 channels) + ReLU + BN + MaxPool 2×2
+  # ---------------------------------------------------------------------------
+  landmark_branch:
+    # MediaPipe output: 21 landmarks × (x, y, z) = 63 floats
+    num_landmarks: 21
+    coords_per_landmark: 3    # x, y, z (2.5D relative to wrist)
+    input_dim: 63             # 21 × 3, reshape thành (1, 1, 63) trước khi conv
+
+    # Nếu MediaPipe không detect được hand → fill zeros
+    fill_zeros_on_failure: true
+
+    shallow_cnn:
+      conv_layers:
+        - out_channels: 50
+          kernel_size: 3
+          padding: 1
+          activation: "relu"
+          batch_norm: true
+          pool: true
+          pool_size: 2
+
+        - out_channels: 25
+          kernel_size: 3
+          padding: 1
+          activation: "relu"
+          batch_norm: true
+          pool: true
+          pool_size: 2
+
+  # ---------------------------------------------------------------------------
+  # Fusion & Classification Head
+  # Flatten cả 2 branches → Concatenate → FC → Dropout → FC
+  # ---------------------------------------------------------------------------
+  fusion:
+    method: "concatenate"     # Nối tensor flatten của 2 branches
+
+  classification_head:
+    # FC → Dropout → FC (giống baseline_cnn head)
+    fc_layers:
+      - out_features: 384
+        activation: "relu"
+        dropout: true
+      - out_features: 24      # num_classes
+
+  # ---------------------------------------------------------------------------
+  # Hyperparameters — Dùng kết quả tốt nhất từ hyperparameter tuning (Table 3)
+  # ---------------------------------------------------------------------------
+  hyperparameters:
+    dropout_prob: 0.2         # Best: dropout=0.2, lr=5e-4
+    lr: 0.0005
+
+  # ---------------------------------------------------------------------------
+  # Training
+  # ---------------------------------------------------------------------------
+  training:
+    epochs: 10
+    batch_size: 64
+    optimizer:
+      name: "adam"
+      lr: 0.0005
+      weight_decay: 0.0
+    loss: "cross_entropy"
+
+  # ---------------------------------------------------------------------------
+  # Data settings
+  # ---------------------------------------------------------------------------
+  data:
+    augmentation_enabled: true     # Bật augmentation cho complete model
+    landmarks_enabled: true        # Bật MediaPipe landmark extraction
+
+    landmarks:
+      min_detection_confidence: 0.5
+      static_image_mode: true
+      max_num_hands: 1
+      # Stats từ paper:
+      #   Small dataset: 23.27% images có landmarks detected
+      #   Large dataset: 66.52% images có landmarks detected
+      # → Large dataset phù hợp hơn cho complete model
+
+    augmentation:
+      salt_and_pepper:
+        prob: 0.05
+      random_rotation:
+        degrees: 10
+      random_zoom:
+        factor: 0.10
+      random_shift:
+        fraction: 0.10
+      random_horizontal_flip:
+        prob: 0.50
+      random_crop:
+        size: [50, 50]
+
+  # ---------------------------------------------------------------------------
+  # Kết quả tham khảo từ paper
+  # ---------------------------------------------------------------------------
+  expected_results:
+    small_dataset:
+      val_acc: 0.965            # 96.5%
+      test_acc: 0.968           # 96.8%
+      landmark_detection_rate: 0.2327   # 23.27% ảnh có landmarks
+    large_dataset:
+      val_acc: 0.966            # 96.6%
+      test_acc: 0.9642          # 96.42% — final reported result
+      landmark_detection_rate: 0.6652   # 66.52% ảnh có landmarks
+
+  # ---------------------------------------------------------------------------
+  # Ghi chú từ paper (để debug / phân tích lỗi)
+  # ---------------------------------------------------------------------------
+  notes:
+    - "Classes dễ nhầm lẫn nhất: P/Q, U/V/W, A/T, G/H, M/N (hình dạng tay tương tự)"
+    - "Lowest F1 trên small dataset: N, Q, T"
+    - "Lowest precision: G, T — Lowest recall: N, Q"
+    - "MediaPipe fill zeros khi confidence < 0.5 → prediction chỉ dựa vào grayscale branch"
+    - "Hardware limit: 10 epochs fixed LR, paper [15] dùng 50 epochs + dynamic LR"

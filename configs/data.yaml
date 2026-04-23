@@ -1,0 +1,165 @@
+# =============================================================================
+# data.yaml — Cấu hình dữ liệu và tiền xử lý
+# Sign Language Recognition with CNNs (ASL)
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Dataset đang sử dụng
+# Chuyển đổi giữa "small" và "large" để chạy ablation study
+# -----------------------------------------------------------------------------
+active_dataset: "small"    # "small" | "large"
+
+# -----------------------------------------------------------------------------
+# Dataset nhỏ — Pugeault & Bowden (2011) [ref 16]
+# 65,748 ảnh, 5 non-native signers, 24 lớp (loại J và Z)
+# -----------------------------------------------------------------------------
+small:
+  name: "pugeault_bowden"
+  num_classes: 24
+  total_images: 65748
+  signers: 5
+  description: "ASL fingerspelling, 5 non-native signers, clean background"
+  raw_dir: "data/raw/small"
+  processed_dir: "data/processed/small"
+  # Nhãn: A–Y loại trừ J (index 9) và Z (index 25)
+  # Map index 0–23 → A,B,C,D,E,F,G,H,I,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y
+  classes:
+    - "A"  # 0
+    - "B"  # 1
+    - "C"  # 2
+    - "D"  # 3
+    - "E"  # 4
+    - "F"  # 5
+    - "G"  # 6
+    - "H"  # 7
+    - "I"  # 8
+    - "K"  # 9
+    - "L"  # 10
+    - "M"  # 11
+    - "N"  # 12
+    - "O"  # 13
+    - "P"  # 14
+    - "Q"  # 15
+    - "R"  # 16
+    - "S"  # 17
+    - "T"  # 18
+    - "U"  # 19
+    - "V"  # 20
+    - "W"  # 21
+    - "X"  # 22
+    - "Y"  # 23
+
+# -----------------------------------------------------------------------------
+# Dataset lớn — Sau (2022) [ref 20]
+# 233,104 ảnh, 29 classes gốc → dùng 24 (loại J, Z, delete, nothing, space)
+# Background phức tạp, có mặt người, nhiều vật thể trong khung hình
+# -----------------------------------------------------------------------------
+large:
+  name: "sau_2022"
+  num_classes: 24
+  total_images: 233104       # Gốc 29 classes, lọc còn 24
+  description: "ASL alphabet, complex background, faces visible"
+  raw_dir: "data/raw/large/asl_alphabet_train"
+  processed_dir: "data/processed/large"
+  # Loại bỏ: J, Z, delete, nothing, space
+  excluded_classes:
+    - "J"
+    - "Z"
+    - "del"
+    - "nothing"
+    - "space"
+  classes:
+    - "A"
+    - "B"
+    - "C"
+    - "D"
+    - "E"
+    - "F"
+    - "G"
+    - "H"
+    - "I"
+    - "K"
+    - "L"
+    - "M"
+    - "N"
+    - "O"
+    - "P"
+    - "Q"
+    - "R"
+    - "S"
+    - "T"
+    - "U"
+    - "V"
+    - "W"
+    - "X"
+    - "Y"
+
+# -----------------------------------------------------------------------------
+# Phân chia dữ liệu — theo paper: 70/15/15
+# -----------------------------------------------------------------------------
+split:
+  train: 0.70
+  val: 0.15
+  test: 0.15
+  stratified: true          # Đảm bảo phân phối class đều ở mỗi split
+  random_state: 42
+
+# -----------------------------------------------------------------------------
+# Tiền xử lý — Channel 1: Grayscale (input chính của CNN)
+# Theo paper [15]: grayscale → sharpen → resize 50x50 → normalize
+# -----------------------------------------------------------------------------
+preprocessing:
+  grayscale:
+    target_size: [50, 50]   # Paper resize về 50×50
+    sharpen: true           # Dùng sharpening filter giống [15]
+    normalize: true
+    mean: [0.5]             # Grayscale: 1 channel
+    std: [0.5]
+
+  # Channel 2: Color image cho MediaPipe (chỉ dùng với Complete Model)
+  color:
+    target_size: [224, 224] # MediaPipe yêu cầu input lớn hơn
+    normalize: false        # MediaPipe tự xử lý normalization
+
+# -----------------------------------------------------------------------------
+# Data Augmentation — Section 3.2 & 4 trong paper
+# Chỉ áp dụng cho training set
+# -----------------------------------------------------------------------------
+augmentation:
+  enabled: false            # Bật/tắt augmentation (override bởi model config)
+
+  salt_and_pepper:
+    enabled: true
+    prob: 0.05              # Xác suất noise trên mỗi pixel
+
+  random_rotation:
+    enabled: true
+    degrees: 10             # ±10 độ
+
+  random_zoom:
+    enabled: true
+    factor: 0.10            # 10% zoom
+
+  random_shift:
+    enabled: true
+    fraction: 0.10          # Shift tối đa 10% chiều rộng/cao
+
+  random_horizontal_flip:
+    enabled: true
+    prob: 0.50              # 50% xác suất flip
+
+  random_crop:
+    enabled: true
+    size: [50, 50]          # Crop về đúng 50×50
+
+# -----------------------------------------------------------------------------
+# MediaPipe Hand Landmark — Section 3.3 trong paper
+# -----------------------------------------------------------------------------
+landmarks:
+  enabled: false            # Bật/tắt (override bởi model config)
+  num_landmarks: 21         # 21 hand-knuckle coordinates (x, y, z)
+  min_detection_confidence: 0.5   # Ngưỡng paper dùng (0.5)
+  # Nếu confidence thấp hơn ngưỡng → fill zeros để giữ shape nhất quán
+  fill_zeros_on_failure: true
+  static_image_mode: true   # True cho ảnh tĩnh (không phải video stream)
+  max_num_hands: 1

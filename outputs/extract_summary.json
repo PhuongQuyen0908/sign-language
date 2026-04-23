@@ -1,0 +1,18 @@
+[
+  {
+    "split_root": "D:\\Uni\\Năm 3\\Nhận dạng\\sign-language\\data\\raw\\large\\asl_alphabet_train",
+    "out_csv": "D:\\Uni\\Năm 3\\Nhận dạng\\sign-language\\outputs\\asl_landmarks_all.csv",
+    "processed": 78000,
+    "wrote": 68213,
+    "skipped_no_hand": 9787,
+    "elapsed_sec": 824.4506673812866
+  },
+  {
+    "split_root": "D:\\Uni\\Năm 3\\Nhận dạng\\sign-language\\data\\raw\\large\\asl_alphabet_test",
+    "out_csv": "D:\\Uni\\Năm 3\\Nhận dạng\\sign-language\\outputs\\asl_landmarks_all.csv",
+    "processed": 26,
+    "wrote": 19,
+    "skipped_no_hand": 7,
+    "elapsed_sec": 0.3078925609588623
+  }
+]

@@ -1,0 +1,30 @@
+# Core deps for this project (Windows + Python 3.11)
+# Key compatibility constraints:
+# - OpenCV/MediaPipe wheels in this stack require NumPy 1.x
+# - MediaPipe/TensorFlow 2.15 require protobuf < 5
+
+numpy<2
+protobuf<5
+
+opencv-python==4.9.0.80
+cvzone==1.6.1; python_version < "3.12"
+mediapipe==0.10.14; python_version < "3.12"
+
+# Model training/inference
+# TensorFlow wheels available depend on Python version.
+# - TF 2.15.x is not available for Python 3.11 on manylinux; use TF 2.16+.
+# - Keras major version aligns with TF major in modern stacks.
+tensorflow==2.15.1; python_version < "3.11"
+keras==2.15.0; python_version < "3.11"
+
+tensorflow>=2.16,<2.22; python_version >= "3.11"
+keras>=3.0,<4; python_version >= "3.11"
+h5py>=3.8
+
+# Data + evaluation
+pandas
+scikit-learn
+matplotlib
+
+# KAN layer used by the provided model/scripts
+tfkan==0.1.1; python_version < "3.12"

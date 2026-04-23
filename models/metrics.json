@@ -1,0 +1,15 @@
+{
+  "run_id": "20260417_005259",
+  "dataset_root": "D:\\Uni\\Năm 3\\Nhận dạng\\sign-language\\data\\raw\\large",
+  "labels": "A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z",
+  "limit_per_label": null,
+  "val_size_cfg": 0.15,
+  "test_size_cfg": 0.15,
+  "kan_test_loss": 0.04113076254725456,
+  "kan_test_accuracy": 0.9897410869598389,
+  "kan_train_time_sec": 119.51782894134521,
+  "num_classes": 26,
+  "train_size": 47762,
+  "val_size": 10235,
+  "test_size": 10235
+}

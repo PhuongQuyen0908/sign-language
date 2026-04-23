@@ -1,0 +1,186 @@
+# =============================================================================
+# model/baseline.yaml — Cấu hình Baseline CNN (nhân bản từ paper [15])
+# Sign Language Recognition with CNNs (ASL)
+#
+# Covers 3 variants trong ablation study:
+#   1. simple_cnn       — 2 Conv layers, proof-of-concept
+#   2. baseline_cnn     — 5 Conv layers (single grayscale input)
+#   3. baseline_aug     — baseline_cnn + data augmentation
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# 1. Simple CNN — Section 3.1 (proof-of-concept)
+# 2 Conv layers, single grayscale input
+# -----------------------------------------------------------------------------
+simple_cnn:
+  name: "simple_cnn"
+  description: "Proof-of-concept CNN, 2 conv layers, grayscale input"
+
+  architecture:
+    input_channels: 1          # Grayscale
+    input_size: [50, 50]
+
+    conv_layers:
+      - out_channels: 32
+        kernel_size: 3
+        padding: 1
+        activation: "relu"
+        pool: true
+        pool_size: 2           # MaxPool 2×2
+
+      - out_channels: 64
+        kernel_size: 3
+        padding: 1
+        activation: "relu"
+        pool: true
+        pool_size: 2
+
+    fc_layers:
+      - out_features: 128
+        activation: "relu"
+      - out_features: 24      # num_classes (A–Y, trừ J và Z)
+
+  training:
+    epochs: 10
+    batch_size: 64
+    optimizer:
+      name: "adam"
+      lr: 0.001               # LR mặc định trước khi tune
+    loss: "cross_entropy"
+
+  data:
+    augmentation_enabled: false
+    landmarks_enabled: false
+
+# -----------------------------------------------------------------------------
+# 2. Baseline CNN — Section 3.1 (replicated from [15], single input channel)
+# 5 Conv layers với Dropout + BatchNorm, grayscale 50×50
+# -----------------------------------------------------------------------------
+baseline_cnn:
+  name: "baseline_cnn"
+  description: "5-layer CNN from [15], single grayscale input, no augmentation"
+
+  architecture:
+    input_channels: 1          # Grayscale
+    input_size: [50, 50]
+
+    # 5 Conv blocks — filter size 3×3
+    # Block 1: Conv → Dropout → BN (không có MaxPool)
+    # Block 2–5: Conv → Dropout → BN → MaxPool 2×2
+    conv_blocks:
+      - out_channels: 64
+        kernel_size: 3
+        padding: 1
+        activation: "relu"
+        dropout: true
+        batch_norm: true
+        pool: false            # Block đầu KHÔNG có MaxPool (theo paper)
+
+      - out_channels: 128
+        kernel_size: 3
+        padding: 1
+        activation: "relu"
+        dropout: true
+        batch_norm: true
+        pool: true
+        pool_size: 2
+
+      - out_channels: 512
+        kernel_size: 3
+        padding: 1
+        activation: "relu"
+        dropout: true
+        batch_norm: true
+        pool: true
+        pool_size: 2
+
+      - out_channels: 64      
+        kernel_size: 3
+        padding: 1
+        activation: "relu"
+        dropout: true
+        batch_norm: true
+        pool: true
+        pool_size: 2
+
+      - out_channels: 32
+        kernel_size: 3
+        padding: 1
+        activation: "relu"
+        dropout: true
+        batch_norm: true
+        pool: true
+        pool_size: 2
+
+    # Classification head: FC → Dropout → FC
+    fc_layers:
+      - out_features: 288      # Flatten size phụ thuộc input (tính tự động trong code)
+        activation: "relu"
+        dropout: true
+      - out_features: 24       # num_classes
+
+  hyperparameters:
+    dropout_prob: 0.2          # Best từ Table 3 (tuned từ {0.1, 0.2, 0.3, 0.4})
+    lr: 0.0005                 # Best từ Table 3 (5e-4)
+
+  training:
+    epochs: 10
+    batch_size: 64
+    optimizer:
+      name: "adam"
+      lr: 0.0005
+      weight_decay: 0.0
+    loss: "cross_entropy"
+
+  data:
+    augmentation_enabled: false
+    landmarks_enabled: false
+
+  # Kết quả tham khảo từ paper (để so sánh khi chạy)
+  expected_results:
+    small_dataset_val_acc: 0.9934   # 99.34%
+    large_dataset_val_acc: 0.9825   # 98.25%
+
+# -----------------------------------------------------------------------------
+# 3. Baseline CNN + Data Augmentation — Section 3.2
+# Giống baseline_cnn nhưng bật augmentation
+# Hyperparameters đã được tune (dropout=0.2, lr=0.0005)
+# -----------------------------------------------------------------------------
+baseline_aug:
+  name: "baseline_aug"
+  description: "Baseline CNN + data augmentation, tuned hyperparameters"
+
+  # Kế thừa toàn bộ kiến trúc từ baseline_cnn
+  inherit: "baseline_cnn"
+
+  training:
+    epochs: 10
+    batch_size: 64
+    optimizer:
+      name: "adam"
+      lr: 0.0005
+      weight_decay: 0.0
+    loss: "cross_entropy"
+
+  data:
+    augmentation_enabled: true    # Điểm khác biệt duy nhất
+    landmarks_enabled: false
+
+    # Override augmentation params nếu cần (mặc định lấy từ data.yaml)
+    augmentation:
+      salt_and_pepper:
+        prob: 0.05
+      random_rotation:
+        degrees: 10
+      random_zoom:
+        factor: 0.10
+      random_shift:
+        fraction: 0.10
+      random_horizontal_flip:
+        prob: 0.50
+      random_crop:
+        size: [50, 50]
+
+  expected_results:
+    small_dataset_val_acc: 0.9640   # 96.40%
+    large_dataset_val_acc: 0.9893   # 98.93%

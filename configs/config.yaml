@@ -1,0 +1,68 @@
+
+project:
+  name: "sign-language"
+  seed: 42
+  device: "cuda"           
+
+# -----------------------------------------------------------------------------
+# Đường dẫn gốc (dùng làm base cho data.yaml và các script)
+# -----------------------------------------------------------------------------
+paths:
+  root: "."
+  data_dir: "data"
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  experiments_dir: "experiments"
+  logs_dir: "experiments/logs"
+  checkpoints_dir: "experiments/checkpoints"
+
+# -----------------------------------------------------------------------------
+# Huấn luyện chung
+# Các giá trị mặc định — model-specific configs sẽ override nếu cần
+# -----------------------------------------------------------------------------
+training:
+  epochs: 10                # Paper dùng 10 epochs (hạn chế phần cứng)
+  batch_size: 64
+  num_workers: 0            # Windows: 0 để tránh lỗi multiprocessing DLL
+  pin_memory: true
+  early_stopping:
+    enabled: false          # Tắt theo paper (fixed epochs)
+    patience: 5
+
+# -----------------------------------------------------------------------------
+# Optimizer — Adam với learning rate tốt nhất từ hyperparameter tuning (Table 3)
+# -----------------------------------------------------------------------------
+optimizer:
+  name: "adam"
+  lr: 0.0005               # Best LR từ Table 3: 5e-4
+  weight_decay: 0.0
+
+# -----------------------------------------------------------------------------
+# Scheduler — paper dùng fixed LR, để sẵn nếu muốn thử sau
+# -----------------------------------------------------------------------------
+scheduler:
+  enabled: false
+  name: "step_lr"
+  step_size: 5
+  gamma: 0.5
+
+# -----------------------------------------------------------------------------
+# Loss function
+# -----------------------------------------------------------------------------
+loss:
+  name: "cross_entropy"    # Equation (1) trong paper
+
+# -----------------------------------------------------------------------------
+# Logging & Checkpointing
+# -----------------------------------------------------------------------------
+logging:
+  level: "INFO"
+  save_every_n_epochs: 5
+  log_to_file: true
+
+# -----------------------------------------------------------------------------
+# Reproducibility
+# -----------------------------------------------------------------------------
+reproducibility:
+  deterministic: true
+  benchmark: false         # Tắt để đảm bảo reproducibility với CUDA
